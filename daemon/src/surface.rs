@@ -301,6 +301,11 @@ impl Surface {
 
                 if self.image_picker.is_reloading() {
                     self.image_picker.reloaded();
+                    // The image content was refreshed in place. Navigation state
+                    // (queue, actions, current index) is intentionally left
+                    // untouched, but the swap should still be animated with the
+                    // configured transition instead of hard-cutting.
+                    self.start_transition_for_current_image();
                 } else {
                     self.setup_drawing_image(loading);
                 }
@@ -352,21 +357,27 @@ impl Surface {
     }
 
     pub fn setup_drawing_image(&mut self, result: ImageResult) {
+        self.update_wallpaper_link(result.path());
+        self.image_picker.update_current_image(result);
+        self.start_transition_for_current_image();
+        // Update the instant where we have drawn the image
+        if let EventSource::Running(registration_token, duration, _) = self.event_source {
+            self.event_source = EventSource::Running(registration_token, duration, Instant::now());
+        }
+    }
+
+    /// Start the renderer transition for the image that was just loaded into the
+    /// GL texture, consuming `skip_next_transition` if it is set. A transition
+    /// time of 0 means instant switch, which `Renderer::start_transition` handles.
+    fn start_transition_for_current_image(&mut self) {
         let transition_time = if self.skip_next_transition {
             self.skip_next_transition = false;
             0
         } else {
             self.wallpaper_info.transition_time
         };
-
-        self.update_wallpaper_link(result.path());
-        self.image_picker.update_current_image(result);
         if let Ok(context) = self.get_context() {
             context.renderer.start_transition(transition_time);
-        }
-        // Update the instant where we have drawn the image
-        if let EventSource::Running(registration_token, duration, _) = self.event_source {
-            self.event_source = EventSource::Running(registration_token, duration, Instant::now());
         }
     }
 
