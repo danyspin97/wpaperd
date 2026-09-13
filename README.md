@@ -82,7 +82,10 @@ exec ~/.local/bin/wpaperd -d
 Or in Hyprland(lua syntax):
 
 ```
-hl.exec_cmd("~/.local/bin/wpaperd -d)
+hl.on("hyprland.start", function()
+    hl.exec_cmd("wpaperd -d")
+end)
+
 ```
 
 ## Image formats support
