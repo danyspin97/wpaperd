@@ -1,0 +1,17 @@
+(specifications->manifest
+ (list "rust"
+       "rust:cargo"
+       "rust:tools"
+       "gcc-toolchain"
+       "make"
+       "bash-minimal"
+       "coreutils"
+       "sed"
+       "grep"
+       "gawk"
+       "findutils"
+       "diffutils"
+       "nss-certs"
+       "pkg-config"
+       "wayland"
+       "mesa"))
