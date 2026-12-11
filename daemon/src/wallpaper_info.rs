@@ -35,6 +35,9 @@ pub struct WallpaperInfo {
     /// wallpaper. `false` means we instantly cut to the first wallpaper,
     /// `true` means we fade from black to the first wallpaper.
     pub initial_transition: bool,
+    /// Color shown before the first wallpaper is drawn and faded from with
+    /// `initial_transition`
+    pub initial_color: [u8; 3],
     pub transition: Transition,
 
     /// Determine the offset for the wallpaper to be drawn into the screen
@@ -61,6 +64,7 @@ impl Default for WallpaperInfo {
             drawn_images_queue_size: ImagePicker::DEFAULT_DRAWN_IMAGES_QUEUE_SIZE,
             transition_time: Transition::Fade {}.default_transition_time(),
             initial_transition: true,
+            initial_color: [0, 0, 0],
             transition: Transition::Fade {},
             offset: None,
             recursive: None,

@@ -21,8 +21,8 @@ use crate::{
 
 use super::{gl, wallpaper::Wallpaper, Transition};
 
-fn black_image() -> RgbaImage {
-    RgbaImage::from_raw(1, 1, vec![0, 0, 0, 255]).unwrap()
+fn solid_image(color: [u8; 3]) -> RgbaImage {
+    RgbaImage::from_raw(1, 1, vec![color[0], color[1], color[2], 255]).unwrap()
 }
 
 #[derive(Debug)]
@@ -56,6 +56,7 @@ impl Renderer {
         transition_time: u32,
         transition: Transition,
         display_info: &DisplayInfo,
+        initial_color: [u8; 3],
     ) -> Result<Self> {
         let gl = Rc::new(gl::Gl::load_with(|name| {
             egl.get_proc_address(name)
@@ -68,8 +69,9 @@ impl Renderer {
 
         let (vbo, eab) = initialize_objects(&gl).wrap_err("Failed to initialize openGL objects")?;
 
-        let current_wallpaper = Wallpaper::new(gl.clone(), black_image().into(), true)?;
-        let prev_wallpaper = Wallpaper::new(gl.clone(), black_image().into(), false)?;
+        let current_wallpaper =
+            Wallpaper::new(gl.clone(), solid_image(initial_color).into(), true)?;
+        let prev_wallpaper = Wallpaper::new(gl.clone(), solid_image(initial_color).into(), false)?;
 
         let renderer = Self {
             gl,

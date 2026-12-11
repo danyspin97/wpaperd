@@ -51,6 +51,11 @@ pub struct SerializedWallpaperInfo {
     /// See [crate::wallpaper_info::WallpaperInfo]
     #[serde(rename = "initial-transition")]
     pub initial_transition: Option<bool>,
+    /// Color shown before the first wallpaper, as `#rrggbb`. Black by default.
+    ///
+    /// See [crate::wallpaper_info::WallpaperInfo]
+    #[serde(rename = "initial-color")]
+    pub initial_color: Option<String>,
     pub transition: Option<Transition>,
 
     /// Determine the offset for the wallpaper to be drawn into the screen
@@ -209,6 +214,10 @@ impl SerializedWallpaperInfo {
             (Some(initial_transition), _) | (None, Some(initial_transition)) => *initial_transition,
             (None, None) => false,
         };
+        let initial_color = match (&self.initial_color, &default.initial_color) {
+            (Some(color), _) | (None, Some(color)) => parse_hex_color(color)?,
+            (None, None) => [0, 0, 0],
+        };
 
         let transition = match (&self.transition, &default.transition) {
             (Some(transition), _) | (None, Some(transition)) => transition.clone(),
@@ -269,6 +278,7 @@ impl SerializedWallpaperInfo {
             drawn_images_queue_size,
             transition_time,
             initial_transition,
+            initial_color,
             transition,
             offset,
             recursive,
@@ -553,6 +563,18 @@ fn clean_monitor_description(desc: &str) -> &str {
     desc
 }
 
+/// Parse a `#rrggbb` color into its RGB components.
+fn parse_hex_color(color: &str) -> Result<[u8; 3]> {
+    let hex = color.strip_prefix('#').unwrap_or(color);
+    ensure!(
+        hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()),
+        "initial-color {} must be a hex color like #1e1e2e",
+        color.italic().yellow()
+    );
+    let value = u32::from_str_radix(hex, 16)?;
+    Ok([(value >> 16) as u8, (value >> 8) as u8, value as u8])
+}
+
 /// Return true if `s` looks like a Wayland output port name (e.g. `DP-1`, `HDMI-A-2`, `eDP-1`).
 fn is_port_name(s: &str) -> bool {
     const PORT_PREFIXES: &[&str] = &["DP-", "HDMI-", "eDP-", "DVI-", "VGA-", "LVDS-", "DSI-"];
@@ -562,6 +584,15 @@ fn is_port_name(s: &str) -> bool {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn test_parse_hex_color() {
+        assert_eq!(parse_hex_color("#1e1e2e").unwrap(), [0x1e, 0x1e, 0x2e]);
+        assert_eq!(parse_hex_color("FFFFFF").unwrap(), [255, 255, 255]);
+        assert!(parse_hex_color("#fff").is_err());
+        assert!(parse_hex_color("#1e1e2g").is_err());
+        assert!(parse_hex_color("").is_err());
+    }
 
     #[test]
     fn test_clean_monitor_description() {
