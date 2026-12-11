@@ -493,13 +493,7 @@ impl Surface {
 
         // Put the new value in place
         std::mem::swap(&mut self.wallpaper_info, &mut wallpaper_info);
-        // if the two paths are different and the new path is a directory but doesn't contain the
-        // old image
-        let path_changed = self.wallpaper_info.path != wallpaper_info.path
-            && self.wallpaper_info.path.is_dir()
-                && !wallpaper_info.path.starts_with(&self.wallpaper_info.path)
-            // and the recursive mode is different
-            && wallpaper_info.recursive.as_ref().zip(self.wallpaper_info.recursive.as_ref()).map(|(x, y)| x != y).unwrap_or(false);
+        let path_changed = needs_new_image(&wallpaper_info, &self.wallpaper_info);
         self.image_picker.update_sorting(
             &self.wallpaper_info,
             &self.wl_surface,
@@ -974,8 +968,7 @@ impl Drop for Surface {
             if err.kind() != std::io::ErrorKind::NotFound {
                 warn!(
                     "{:?}",
-                    eyre!(err)
-                        .wrap_err(format!("Failed to remove symlink {link:?}"))
+                    eyre!(err).wrap_err(format!("Failed to remove symlink {link:?}"))
                 );
             }
         }
@@ -993,5 +986,84 @@ fn remaining_duration(duration: Duration, image_changed: Instant) -> Option<Dura
         None
     } else {
         Some(duration - diff)
+    }
+}
+
+/// Return true if switching from `old` to `new` requires picking a new image: the path changed
+/// and the new path is not a directory containing the old one, or the recursive mode of the
+/// directory changed.
+fn needs_new_image(old: &WallpaperInfo, new: &WallpaperInfo) -> bool {
+    let path_changed =
+        old.path != new.path && (!new.path.is_dir() || !old.path.starts_with(&new.path));
+    let recursive_changed =
+        new.path.is_dir() && old.recursive.unwrap_or_default() != new.recursive.unwrap_or_default();
+
+    path_changed || recursive_changed
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::needs_new_image;
+    use crate::wallpaper_info::{Recursive, WallpaperInfo};
+
+    fn info(path: PathBuf, recursive: Option<Recursive>) -> WallpaperInfo {
+        WallpaperInfo {
+            path,
+            recursive,
+            ..Default::default()
+        }
+    }
+
+    fn test_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("wpaperd-test-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("a.png"), b"").unwrap();
+        std::fs::write(dir.join("b.png"), b"").unwrap();
+        dir
+    }
+
+    #[test]
+    fn same_path_does_not_need_new_image() {
+        let dir = test_dir("same");
+        assert!(!needs_new_image(&info(dir.clone(), None), &info(dir, None)));
+    }
+
+    #[test]
+    fn different_file_needs_new_image() {
+        let dir = test_dir("file");
+        assert!(needs_new_image(
+            &info(dir.join("a.png"), None),
+            &info(dir.join("b.png"), None),
+        ));
+    }
+
+    #[test]
+    fn different_directory_needs_new_image() {
+        let dir = test_dir("dir");
+        std::fs::create_dir_all(dir.join("sub2")).unwrap();
+        assert!(needs_new_image(
+            &info(dir.join("sub"), None),
+            &info(dir.join("sub2"), None),
+        ));
+    }
+
+    #[test]
+    fn parent_directory_keeps_current_image() {
+        let dir = test_dir("parent");
+        assert!(!needs_new_image(
+            &info(dir.join("a.png"), None),
+            &info(dir.clone(), None),
+        ));
+    }
+
+    #[test]
+    fn recursive_change_needs_new_image() {
+        let dir = test_dir("recursive");
+        assert!(needs_new_image(
+            &info(dir.clone(), Some(Recursive::On)),
+            &info(dir, Some(Recursive::Off)),
+        ));
     }
 }
