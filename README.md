@@ -165,6 +165,7 @@ represents a different display and can contain the following keys:
 - `queue-size`, decide how big the queue should be when `path` is set a directory and `sorting` is
    set to `random`. (_Optional_, `10` by default)
 - `initial-transition`, enable the initial transition at wpaperd startup. (_Optional_, true by default)
+- `initial-color`, color shown before the first wallpaper is drawn, as `#rrggbb`. Useful to match the boot splash or greeter. (_Optional_, `#000000` by default)
 - `recursive`, recursively iterate the directory `path` when looking for available wallpapers;
   it is only valid when `path` points to a directory. (_Optional_, true by default)
 - `exec`, path to a script that will be executed every time the wallpaper changes; the script

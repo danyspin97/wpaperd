@@ -51,6 +51,7 @@ represents a different display and can contain the following keys:
 - `queue_size`, decide how big the queue should be when `path` is set a directory and `sorting` is
    set to `random`. (_Optional_, `10` by default)
 - `initial_transition`, whether or not to transition from the initial black screen (_Optional_, `true` by default)
+- `initial-color`, color shown before the first wallpaper is drawn, as `#rrggbb` (_Optional_, `#000000` by default)
   
 
 ## DEFAULT SECTION

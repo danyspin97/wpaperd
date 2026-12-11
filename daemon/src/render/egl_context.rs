@@ -101,6 +101,7 @@ impl EglContext {
                 wallpaper_info.transition_time,
                 wallpaper_info.transition.clone(),
                 display_info,
+                wallpaper_info.initial_color,
             )
             .wrap_err("Failed to create a openGL ES renderer")
         } {
