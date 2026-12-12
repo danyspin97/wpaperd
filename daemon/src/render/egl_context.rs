@@ -1,3 +1,5 @@
+use std::mem::ManuallyDrop;
+
 use image::DynamicImage;
 use log::warn;
 use smithay_client_toolkit::reexports::client::{protocol::wl_surface::WlSurface, Proxy};
@@ -24,7 +26,13 @@ pub struct EglContext {
     wl_egl_surface: WlEglSurface,
     surface: khronos_egl::Surface,
     display_name: String,
-    pub renderer: Renderer,
+    // The renderer owns GL objects (buffers, program, textures) that belong to
+    // this context. It must be dropped while this context is current, otherwise
+    // the glDelete* calls potentially use another currently selected context,
+    // i.e. from another display and delete its objects instead.
+    //
+    // The renderer is being dropped manually in the Drop impl of EglContext.
+    pub renderer: ManuallyDrop<Renderer>,
 }
 
 impl EglContext {
@@ -119,7 +127,7 @@ impl EglContext {
             surface,
             wl_egl_surface,
             display_name: display_info.name.to_owned(),
-            renderer,
+            renderer: ManuallyDrop::new(renderer),
         })
     }
 
@@ -228,6 +236,31 @@ impl EglContext {
 
 impl Drop for EglContext {
     fn drop(&mut self) {
+        // After drawing the context is not being released (see draw()), so the current
+        // context may belong to another display. We make our display context current so
+        // that we can delete the GL objects of the renderer for the correct display.
+        if let Err(err) = self.make_current() {
+            warn!(
+                "{:?}",
+                err.wrap_err(format!(
+                    "Failed to make EGL context current for display {} before dropping",
+                    self.display_name
+                ))
+            );
+        }
+        // SAFETY: the renderer is dropped once here and not used afterwards.
+        unsafe { ManuallyDrop::drop(&mut self.renderer) };
+        // Release the context so that the surface and context below are destroyed
+        // immediately and are not still selected as the current ones.
+        if let Err(err) = egl.make_current(self.display, None, None, None) {
+            warn!(
+                "{:?}",
+                eyre!(err).wrap_err(format!(
+                    "Failed to release EGL context for display {}",
+                    self.display_name
+                ))
+            );
+        }
         if let Err(err) = egl.destroy_surface(self.display, self.surface) {
             warn!(
                 "{:?}",
